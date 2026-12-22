@@ -27,7 +27,10 @@ a tunnel and bearer in hand and just need the encoded form.
 Example:
 
   ccm ticket --from-endpoint https://abc.trycloudflare.com \
-             --from-access-token <token>`,
+             --from-access-token <token>
+
+The endpoint may carry a base path (https://gw.example.com/ccm) when the
+share sits behind a path-routing reverse proxy.`,
 	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		endpoint, _ := cmd.Flags().GetString("from-endpoint")
@@ -43,7 +46,7 @@ Example:
 
 // buildTicket validates the endpoint URL and access token, then returns
 // the base64-encoded ticket. Validation rules: endpoint must be a full
-// http:// or https:// URL with host only (no path/query/fragment/userinfo);
+// http:// or https:// URL with an optional base path (no query/fragment/userinfo);
 // token must consist of RFC 3986 unreserved bytes only.
 func buildTicket(endpoint, token string) (string, error) {
 	if endpoint == "" {
@@ -58,9 +61,6 @@ func buildTicket(endpoint, token string) (string, error) {
 	}
 	if u.Host == "" {
 		return "", fmt.Errorf("--from-endpoint: missing host")
-	}
-	if u.Path != "" {
-		return "", fmt.Errorf("--from-endpoint: path not allowed (got %q)", u.Path)
 	}
 	if u.RawQuery != "" {
 		return "", fmt.Errorf("--from-endpoint: query not allowed")
@@ -84,6 +84,7 @@ func buildTicket(endpoint, token string) (string, error) {
 	return share.EncodeTicket(share.Ticket{
 		Scheme: u.Scheme,
 		Host:   u.Host,
+		Path:   share.NormalizeBasePath(u.EscapedPath()),
 		Token:  token,
 	}), nil
 }

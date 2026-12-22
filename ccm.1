@@ -424,8 +424,10 @@ print it on a single line to stdout. Suitable for piping into
 .B "ccm launch --via" .
 Offline utility: no credential store, no network, no proxy.
 .IP
-The endpoint must be a full http:// or https:// URL with host only \(em
-no path, query, fragment, or userinfo. The token must consist only of
+The endpoint must be a full http:// or https:// URL with a host and an
+optional base path (for example https://gw.example.com/ccm); requests are
+sent to the base path followed by /v1/messages. Query, fragment, and
+userinfo are rejected. The token must consist only of
 RFC 3986 unreserved bytes (A-Z, a-z, 0-9, hyphen, dot, underscore,
 tilde); standard base64 padding/alphabet is rejected.
 .TP

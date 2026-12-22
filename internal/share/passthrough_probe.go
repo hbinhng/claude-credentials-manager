@@ -55,7 +55,7 @@ var (
 //
 // Overridable in tests via setFetchPassthroughUsage.
 func fetchPassthroughUsage(t Ticket) (passthroughUsage, error) {
-	url := t.Scheme + "://" + t.Host + "/ccm-share/usage"
+	url := t.BaseURL() + "/ccm-share/usage"
 	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
 		return passthroughUsage{}, fmt.Errorf("build request: %w", err)

@@ -24,7 +24,7 @@ func installUsageTee(r *http.Response) {
 		usageTeeDebug("skip: nil request/url")
 		return
 	}
-	if r.Request.URL.Path != "/v1/messages" {
+	if !isMessagesPath(r.Request.URL.Path) {
 		usageTeeDebug("skip: path=%q (not /v1/messages)", r.Request.URL.Path)
 		return
 	}

@@ -370,9 +370,7 @@ func (p *LocalProxy) serveWithToken(w http.ResponseWriter, r *http.Request) {
 // double-up identity material and risk drift between the headers and
 // the bearer we're about to inject.
 func (p *LocalProxy) director(req *http.Request) {
-	req.URL.Scheme = p.upstream.Scheme
-	req.URL.Host = p.upstream.Host
-	req.Host = p.upstream.Host
+	rewriteToUpstream(req, p.upstream)
 
 	// Replace whatever Authorization claude-cli sent (from its
 	// keychain) with our target credential's real OAuth bearer.

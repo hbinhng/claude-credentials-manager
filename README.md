@@ -226,7 +226,7 @@ ccm ticket --from-endpoint https://abc.trycloudflare.com \
            --from-access-token <token>
 ```
 
-Both flags required. The endpoint must be a full URL with `http`/`https` scheme and host only — no path, query, fragment, or userinfo. The token must consist only of unreserved URL bytes (`[A-Za-z0-9._~-]`); standard base64 (`+`, `/`, `=`) is rejected because those bytes do not survive userinfo encoding losslessly.
+Both flags required. The endpoint must be a full URL with `http`/`https` scheme and host, plus an optional base path (e.g. `https://gw.example.com/ccm`, for a share served behind a path-routing reverse proxy; requests become `<base path>/v1/messages`). Query, fragment, and userinfo are rejected. The token must consist only of unreserved URL bytes (`[A-Za-z0-9._~-]`); standard base64 (`+`, `/`, `=`) is rejected because those bytes do not survive userinfo encoding losslessly.
 
 ### `ccm serve`
 

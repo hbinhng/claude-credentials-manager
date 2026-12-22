@@ -20,6 +20,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"fmt"
+	"net/http"
 	"net/url"
 	"strings"
 )
@@ -32,6 +33,67 @@ type Ticket struct {
 	Scheme string // "https" (tunnel) or "http" (bind-host)
 	Token  string // random opaque bearer that the remote side must present
 	Host   string // host[:port] the remote side should connect to
+	// Path is an optional base path prefix (e.g. "/ccm") for endpoints
+	// served behind a path-routing reverse proxy. Empty or a leading-slash
+	// escaped path with no trailing slash; see NormalizeBasePath.
+	Path string
+}
+
+// NormalizeBasePath canonicalises a base path: "" and "/" become "", and
+// any other value is returned without trailing slashes.
+func NormalizeBasePath(p string) string {
+	return strings.TrimRight(p, "/")
+}
+
+// BaseURL returns scheme://host[/path] — the URL that API paths such as
+// /v1/messages are appended to. It never ends in a slash.
+func (t Ticket) BaseURL() string {
+	return t.Scheme + "://" + t.Host + NormalizeBasePath(t.Path)
+}
+
+// joinURLPath joins a base path prefix and a request path with exactly
+// one slash between them (the same rule httputil.NewSingleHostReverseProxy
+// uses). An empty base leaves the request path untouched.
+func joinURLPath(base, req string) string {
+	if base == "" {
+		return req
+	}
+	switch {
+	case req == "":
+		return base
+	case strings.HasSuffix(base, "/") && strings.HasPrefix(req, "/"):
+		return base + req[1:]
+	case !strings.HasSuffix(base, "/") && !strings.HasPrefix(req, "/"):
+		return base + "/" + req
+	}
+	return base + req
+}
+
+// rewriteToUpstream points req at upstream: scheme, host and Host header
+// are replaced and upstream's path is prepended to the request path so a
+// base URL with a path prefix (https://gw.example/ccm) is honoured.
+func rewriteToUpstream(req *http.Request, upstream *url.URL) {
+	req.URL.Scheme = upstream.Scheme
+	req.URL.Host = upstream.Host
+	req.Host = upstream.Host
+	if upstream.Path == "" || upstream.Path == "/" {
+		return
+	}
+	// Compute the escaped form before mutating Path: EscapedPath only
+	// honours RawPath while it still matches Path.
+	rawPath := ""
+	if upstream.RawPath != "" || req.URL.RawPath != "" {
+		rawPath = joinURLPath(upstream.EscapedPath(), req.URL.EscapedPath())
+	}
+	req.URL.Path = joinURLPath(upstream.Path, req.URL.Path)
+	req.URL.RawPath = rawPath
+}
+
+// isMessagesPath reports whether p is the Messages endpoint, with or
+// without a base path prefix in front of it. count_tokens and friends
+// do not match.
+func isMessagesPath(p string) bool {
+	return p == "/v1/messages" || strings.HasSuffix(p, "/v1/messages")
 }
 
 // NewRandomToken returns a 16-byte cryptographically random value encoded
@@ -52,7 +114,7 @@ func NewRandomToken() (string, error) {
 // know about base64url) can still decode tickets produced by newer
 // `ccm share` hosts.
 func (t Ticket) Encode() string {
-	raw := fmt.Sprintf("%s://%s@%s", t.Scheme, t.Token, t.Host)
+	raw := fmt.Sprintf("%s://%s@%s%s", t.Scheme, t.Token, t.Host, NormalizeBasePath(t.Path))
 	return base64.StdEncoding.EncodeToString([]byte(raw))
 }
 
@@ -83,5 +145,13 @@ func DecodeTicket(s string) (Ticket, error) {
 	if u.Host == "" {
 		return Ticket{}, fmt.Errorf("ticket is missing host")
 	}
-	return Ticket{Scheme: u.Scheme, Token: u.User.Username(), Host: u.Host}, nil
+	if u.RawQuery != "" || u.Fragment != "" {
+		return Ticket{}, fmt.Errorf("ticket must not carry a query or fragment")
+	}
+	return Ticket{
+		Scheme: u.Scheme,
+		Token:  u.User.Username(),
+		Host:   u.Host,
+		Path:   NormalizeBasePath(u.EscapedPath()),
+	}, nil
 }

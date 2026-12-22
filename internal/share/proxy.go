@@ -838,8 +838,7 @@ func (p *Proxy) director(req *http.Request) {
 	// fires between them. In single-cred mode we fall back to
 	// p.upstream and p.captured.
 	var (
-		targetScheme  = p.upstream.Scheme
-		targetHost    = p.upstream.Host
+		target        = p.upstream
 		captured      http.Header
 		isPassthrough bool
 	)
@@ -854,8 +853,7 @@ func (p *Proxy) director(req *http.Request) {
 			// respects the test override SetUpstreamBaseForTest).
 			if view.isPassthrough {
 				if u, err := url.Parse(view.upstreamURL); err == nil {
-					targetScheme = u.Scheme
-					targetHost = u.Host
+					target = u
 				}
 			}
 		}
@@ -865,9 +863,7 @@ func (p *Proxy) director(req *http.Request) {
 		p.modeMu.RUnlock()
 	}
 
-	req.URL.Scheme = targetScheme
-	req.URL.Host = targetHost
-	req.Host = targetHost
+	rewriteToUpstream(req, target)
 
 	// Strip client-side headers we don't want forwarded.
 	for _, h := range clientDenylist {
